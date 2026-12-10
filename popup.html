@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { width: 270px; font: 14px system-ui, sans-serif; padding: 12px; }
+    h1 { font-size: 15px; margin: 0 0 12px; }
+    label { display: block; margin: 10px 0; }
+    select { width: 100%; padding: 4px; margin-top: 4px; }
+    small { color: #666; display: block; margin-left: 22px; }
+  </style>
+</head>
+<body>
+  <h1>SEEK True Remote Filter</h1>
+  <label><input type="checkbox" id="enabled"> Filter enabled</label>
+  <label>Non-remote jobs:
+    <select id="mode">
+      <option value="hide">Hide them</option>
+      <option value="dim">Dim them (hover to see)</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="strict"> Strict mode
+    <small>Also hide jobs that never mention remote / work from home</small>
+  </label>
+  <script src="popup.js"></script>
+</body>
+</html>

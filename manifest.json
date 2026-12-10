@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "SEEK True Remote Filter",
+  "version": "1.0.0",
+  "description": "Hides or dims SEEK search results that are hybrid, on-site or office-based, so remote searches show genuinely remote roles.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.seek.com/*",
+        "*://*.seek.com.au/*",
+        "*://*.seek.co.nz/*"
+      ],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "SEEK True Remote Filter",
+    "default_popup": "popup.html"
+  }
+}
