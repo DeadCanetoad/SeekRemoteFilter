@@ -2,7 +2,7 @@
 // Runs on every SEEK page. Looks at each job card in the search results,
 // decides whether it looks genuinely remote, and hides/dims it if not.
 
-const DEFAULTS = { enabled: true, mode: "hide", strict: false };
+const DEFAULTS = { enabled: false, mode: "dim", strict: true };
 let settings = { ...DEFAULTS };
 
 // ---------- 1. Classification rules (edit these to tune the filter) ----------
@@ -85,15 +85,82 @@ function updatePill(filteredCount, total) {
   if (!pill) {
     pill = document.createElement("div");
     pill.id = "rf-pill";
+    pill.addEventListener("click", () => {
+      // Clicking the badge toggles the filter on/off (saved across pages and sessions).
+      chrome.storage.sync.set({ enabled: !settings.enabled });
+    });
+    pill.addEventListener("contextmenu", (e) => {
+      e.preventDefault(); // suppress the browser's normal right-click menu
+      togglePanel();
+    });
     document.body.appendChild(pill);
   }
-  if (!settings.enabled || total === 0) {
-    pill.style.display = "none";
-    return;
+  pill.dataset.state = settings.enabled ? "on" : "off";
+  if (!settings.enabled) {
+    pill.textContent = "Remote filter available \u2013 click to enable";
+    pill.title = "Click to hide hybrid / on-site jobs. Right-click for settings.";
+  } else if (total === 0) {
+    pill.textContent = "Remote filter: on (click to disable)";
+    pill.title = "Click to turn the filter off. Right-click for settings.";
+  } else {
+    const verb = settings.mode === "hide" ? "hidden" : "dimmed";
+    pill.textContent = `Remote filter: ${filteredCount} of ${total} ${verb} (right-click for options)`;
+    pill.title = "Click to turn the filter off. Right-click for settings.";
   }
-  pill.style.display = "block";
-  const verb = settings.mode === "hide" ? "hidden" : "dimmed";
-  pill.textContent = `Remote filter: ${filteredCount} of ${total} ${verb}`;
+  syncPanel();
+}
+
+// ---------- Settings panel (right-click the badge) ----------
+
+let panel, panelEls;
+
+function el(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  children.forEach((c) => node.append(c));
+  return node;
+}
+
+function buildPanel() {
+  const enabled = el("input", { type: "checkbox" });
+  const strict = el("input", { type: "checkbox" });
+  const mode = el("select", {}, [
+    el("option", { value: "hide", textContent: "Hide them" }),
+    el("option", { value: "dim", textContent: "Dim them (hover to see)" }),
+  ]);
+
+  enabled.addEventListener("change", () => chrome.storage.sync.set({ enabled: enabled.checked }));
+  strict.addEventListener("change", () => chrome.storage.sync.set({ strict: strict.checked }));
+  mode.addEventListener("change", () => chrome.storage.sync.set({ mode: mode.value }));
+
+  panel = el("div", { id: "rf-panel" }, [
+    el("h3", { textContent: "SEEK True Remote Filter" }),
+    el("label", {}, [enabled, " Filter enabled"]),
+    el("label", {}, ["Non-remote jobs:", mode]),
+    el("label", {}, [strict, " Strict mode"]),
+    el("small", { textContent: "Strict also hides jobs that never mention remote / work from home." }),
+  ]);
+  panelEls = { enabled, strict, mode };
+  document.body.appendChild(panel);
+
+  // Close on Escape or when clicking anywhere outside the panel/badge.
+  document.addEventListener("keydown", (e) => e.key === "Escape" && (panel.style.display = "none"));
+  document.addEventListener("click", (e) => {
+    if (!panel.contains(e.target) && e.target !== pill) panel.style.display = "none";
+  }, true);
+}
+
+function syncPanel() {
+  if (!panel) return;
+  panelEls.enabled.checked = settings.enabled;
+  panelEls.strict.checked = settings.strict;
+  panelEls.mode.value = settings.mode;
+}
+
+function togglePanel() {
+  if (!panel) buildPanel();
+  syncPanel();
+  panel.style.display = panel.style.display === "block" ? "none" : "block";
 }
 
 function run() {

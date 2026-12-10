@@ -26,5 +26,31 @@
   padding: 8px 12px;
   border-radius: 999px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  pointer-events: none;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0.85;
+  transition: opacity 0.15s, background 0.15s;
 }
+#rf-pill:hover { opacity: 1; }
+#rf-pill[data-state="on"] { background: #15803d; }
+
+/* Settings panel (right-click the badge) */
+#rf-panel {
+  display: none;
+  position: fixed;
+  bottom: 56px;
+  left: 16px;
+  z-index: 2147483647;
+  width: 250px;
+  box-sizing: border-box;
+  background: #fff;
+  color: #111;
+  font: 14px/1.4 system-ui, sans-serif;
+  padding: 12px 14px;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+#rf-panel h3 { margin: 0 0 8px; font-size: 14px; }
+#rf-panel label { display: block; margin: 8px 0; }
+#rf-panel select { display: block; width: 100%; margin-top: 4px; padding: 4px; }
+#rf-panel small { display: block; color: #555; font-size: 12px; }

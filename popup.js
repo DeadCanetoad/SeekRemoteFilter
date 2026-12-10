@@ -1,4 +1,4 @@
-const DEFAULTS = { enabled: true, mode: "hide", strict: false };
+const DEFAULTS = { enabled: false, mode: "dim", strict: true };
 const els = {
   enabled: document.getElementById("enabled"),
   mode: document.getElementById("mode"),
