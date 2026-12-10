@@ -29,7 +29,7 @@
     }
   ],
   "action": {
-    "default_title": "Truely Remote Filter",
+    "default_title": "Remote Filter",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
