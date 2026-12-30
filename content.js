@@ -39,8 +39,26 @@ const STRONG_REMOTE_PATTERNS = [
 // Weak "remote" signals - used only in strict mode.
 const ANY_REMOTE_PATTERNS = [/\bremote\b/, /\bwork from home\b/, /\bwfh\b/, /\bwork-from-home\b/];
 
-function classify(text) {
+// Signs that a job SEEK labels "Remote" still expects regular office days.
+// Deliberately narrower than NOT_REMOTE_PATTERNS: a bare "hybrid", "on-site" or
+// "3 days per week" is often harmless in these ads ("hybrid cloud", part-time).
+const OFFICE_DAYS_PATTERNS = [
+  /\b(one|two|three|four|five|[1-5])\s*days?\s*((a|per|each)\s*(week|wk|fortnight|month)\s*)?(in|at)\s*(the |our )?([a-z]+ )?office\b/,
+  /\b(one|two|three|four|[1-4])\s*days?\s*(wfh|work(ing)? from home|remote)\b/,
+  /\boffice[- ]based\b/,
+  /\bpartially remote\b/,
+  /\bpart[- ]remote\b/,
+];
+
+// label: SEEK's own work arrangement, e.g. "(Remote)" or "(Hybrid)". SEEK shows
+// no label on on-site jobs, so those (and any new label) fall back to the text.
+function classify(text, label = "") {
   const t = text.toLowerCase();
+  if (/\bhybrid\b|\bon[- ]?site\b/i.test(label)) return "not-remote";
+  if (/\bremote\b/i.test(label)) {
+    if (STRONG_REMOTE_PATTERNS.some((re) => re.test(t))) return "remote";
+    return OFFICE_DAYS_PATTERNS.some((re) => re.test(t)) ? "not-remote" : "remote";
+  }
   if (STRONG_REMOTE_PATTERNS.some((re) => re.test(t))) return "remote";
   if (NOT_REMOTE_PATTERNS.some((re) => re.test(t))) return "not-remote";
   if (settings.strict && !ANY_REMOTE_PATTERNS.some((re) => re.test(t))) return "not-remote";
@@ -67,6 +85,20 @@ function findCards() {
   return cards;
 }
 
+// Joins the card's text with spaces. Unlike innerText, the result is the same
+// whether or not the card is hidden, so hiding a card can't change its status.
+function textOf(node) {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const parts = [];
+  while (walker.nextNode()) parts.push(walker.currentNode.data);
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+function arrangementLabel(card) {
+  const labelEl = card.querySelector('[data-testid="work-arrangement"]');
+  return labelEl ? textOf(labelEl) : "";
+}
+
 // ---------- 3. Applying the result ----------
 
 function applyToCard(card) {
@@ -74,10 +106,15 @@ function applyToCard(card) {
     card.removeAttribute("data-rf-status");
     return false;
   }
-  const status = classify(card.innerText || card.textContent || "");
+  const status = classify(textOf(card), arrangementLabel(card));
   card.setAttribute("data-rf-status", status);
   card.setAttribute("data-rf-mode", settings.mode);
   return status === "not-remote";
+}
+
+// Only touches the page when the text differs, so idle re-runs change nothing.
+function setPillText(text) {
+  if (pill.textContent !== text) pill.textContent = text;
 }
 
 let pill;
@@ -97,14 +134,14 @@ function updatePill(filteredCount, total) {
   }
   pill.dataset.state = settings.enabled ? "on" : "off";
   if (!settings.enabled) {
-    pill.textContent = "Remote filter available \u2013 click to enable";
+    setPillText("Remote filter available \u2013 click to enable");
     pill.title = "Click to hide hybrid / on-site jobs. Right-click for settings.";
   } else if (total === 0) {
-    pill.textContent = "Remote filter: on (click to disable)";
+    setPillText("Remote filter: on (click to disable)");
     pill.title = "Click to turn the filter off. Right-click for settings.";
   } else {
     const verb = settings.mode === "hide" ? "hidden" : "dimmed";
-    pill.textContent = `Remote filter: ${filteredCount} of ${total} ${verb} (right-click for options)`;
+    setPillText(`Remote filter: ${filteredCount} of ${total} ${verb} (right-click for options)`);
     pill.title = "Click to turn the filter off. Right-click for settings.";
   }
   syncPanel();
@@ -177,7 +214,10 @@ function run() {
 // so we watch for DOM changes and re-run (debounced).
 
 let timer;
-const observer = new MutationObserver(() => {
+const observer = new MutationObserver((mutations) => {
+  // Ignore our own badge/panel updates, otherwise run() would retrigger itself.
+  const isOurs = (node) => pill?.contains(node) || panel?.contains(node);
+  if (mutations.every((m) => isOurs(m.target))) return;
   clearTimeout(timer);
   timer = setTimeout(run, 250);
 });
